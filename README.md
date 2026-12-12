@@ -1,6 +1,6 @@
 # MZN Sorteios
 
-Sorteador de nomes gratuito, em uma única página (`index.html`), publicado via GitHub Pages:
+Sorteador de nomes gratuito, em uma única página (`index.html`), com React 18 e Bootstrap 5 via CDN (sem etapa de build), publicado via GitHub Pages:
 https://marianomariodealmeida.github.io/mznsorteios/
 
 ## Recursos

@@ -5,191 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MZN Sorteios — Sorteador de Nomes</title>
 <meta name="description" content="Sorteador de nomes gratuito: importe sua lista, sorteie com animação e compartilhe o resultado." />
-<script src="https://cdn.tailwindcss.com"></script>
+<!-- Bootstrap 5 (visual mobile first) -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
 <style>
-  :root{--gold:#d4a574;--gold2:#f2c14e}
-  body{background:radial-gradient(1000px 500px at 50% -10%,#274b7a 0%,#12263f 45%,#0a1626 100%)}
+  body{background:radial-gradient(1000px 500px at 50% -10%,#274b7a 0%,#12263f 45%,#0a1626 100%);min-height:100vh}
   .gold-text{background:linear-gradient(90deg,#f7d774,#d4a574,#f7d774);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .card{background:rgba(15,32,54,.88);border:1px solid rgba(212,165,116,.35);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  .card-mzn{background:rgba(15,32,54,.92);border:1px solid rgba(212,165,116,.35);border-radius:1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.45);color:#eef4ff}
   .field{background:#0b1b30;border:1px solid #2b4a73;color:#eef4ff}
-  .field:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,165,116,.25)}
+  .field:focus{background:#0b1b30;color:#eef4ff;border-color:#d4a574;box-shadow:0 0 0 .25rem rgba(212,165,116,.25)}
+  .field::placeholder{color:#8aa3c2}
+  .chip{background:#122c4c;border:1px solid #2b4a73;color:#dbe7f7}
+  .chip:hover{border-color:#f2c14e;color:#fff}
   @keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
   .pop{animation:pop .55s ease both}
   @keyframes pulseGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,.45)}50%{box-shadow:0 0 0 14px rgba(242,193,78,0)}}
   .glow{animation:pulseGlow 1.8s infinite}
-  #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
-  .chip{background:#122c4c;border:1px solid #2b4a73}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:1050}
+  .winner-box{border:2px solid rgba(242,193,78,.65);background:#0b1b30;border-radius:1.25rem}
+  .form-check-input:checked{background-color:#d4a574;border-color:#d4a574}
 </style>
 </head>
-<body class="min-h-screen text-slate-100 p-4 md:p-8">
+<body>
 <canvas id="confetti"></canvas>
+<div id="root"></div>
+<noscript><p style="color:#fff;text-align:center;padding:2rem">Ative o JavaScript para usar o sorteador.</p></noscript>
 
-<header class="max-w-5xl mx-auto text-center mb-6">
-  <div class="text-5xl mb-2">🎉</div>
-  <h1 class="text-4xl md:text-5xl font-black tracking-tight"><span class="gold-text">MZN SORTEIOS</span></h1>
-  <p class="text-slate-300 mt-2">Sorteador de nomes gratuito, rápido e transparente.</p>
-  <div class="flex flex-wrap justify-center gap-2 mt-4 text-xs">
-    <span class="chip rounded-full px-3 py-1">✅ 100% gratuito</span>
-    <span class="chip rounded-full px-3 py-1">🎲 Sorteio aleatório justo</span>
-    <span class="chip rounded-full px-3 py-1">📋 Importa .txt e .csv</span>
-    <span class="chip rounded-full px-3 py-1">🔗 Compartilha o resultado</span>
-  </div>
-</header>
-
-<main class="max-w-5xl mx-auto grid md:grid-cols-5 gap-5">
-  <!-- Formulário -->
-  <section id="draw-form" class="card md:col-span-3 rounded-3xl p-5 md:p-7 space-y-4">
-    <div>
-      <label class="block text-sm font-semibold mb-1" for="draw-title">Nome do sorteio / prêmio</label>
-      <input id="draw-title" class="field w-full rounded-xl p-3" placeholder="Ex.: Sorteio Ministério Lar e Família" />
-    </div>
-
-    <div>
-      <div class="flex items-center justify-between mb-1">
-        <label class="block text-sm font-semibold" for="items-input">Lista de participantes</label>
-        <span id="count-label" class="text-xs text-amber-300 font-semibold">0 participantes</span>
-      </div>
-      <textarea id="items-input" rows="9" class="field w-full rounded-xl p-3" placeholder="Cole os nomes aqui, um por linha..."></textarea>
-      <div class="flex flex-wrap gap-2 mt-2 text-xs">
-        <button type="button" onclick="sortList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Ordenar A–Z</button>
-        <button type="button" onclick="dedupeList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Remover repetidos</button>
-        <button type="button" onclick="shuffleList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Embaralhar lista</button>
-        <button type="button" onclick="clearList()" class="chip rounded-lg px-3 py-2 text-red-300 hover:border-red-400">Limpar lista</button>
-      </div>
-    </div>
-
-    <div>
-      <label class="block text-xs text-slate-300 mb-1" for="file-input">Ou envie um arquivo (.txt ou .csv):</label>
-      <input type="file" id="file-input" accept=".txt,.csv" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-900 file:font-bold hover:file:bg-amber-400" />
-    </div>
-
-    <div class="grid grid-cols-2 gap-4">
-      <div>
-        <label class="block text-sm font-semibold mb-1" for="draw-count">Quantidade a sortear</label>
-        <input type="number" id="draw-count" value="1" min="1" class="field w-full rounded-xl p-3 text-center text-lg font-bold" />
-      </div>
-      <div>
-        <label class="block text-sm font-semibold mb-1" for="separator">Separador</label>
-        <select id="separator" class="field w-full rounded-xl p-3">
-          <option value="newline">Quebra de linha</option>
-          <option value="comma">Vírgula</option>
-          <option value="semicolon">Ponto e vírgula</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="space-y-2 text-sm">
-      <label class="flex items-center gap-2"><input type="checkbox" id="countdown-toggle" class="w-4 h-4 accent-amber-500" checked /> Contagem regressiva e roleta de nomes ⏱️</label>
-      <label class="flex items-center gap-2"><input type="checkbox" id="no-repeat-toggle" class="w-4 h-4 accent-amber-500" /> Não sortear quem já foi sorteado 🚫</label>
-      <label class="flex items-center gap-2"><input type="checkbox" id="remove-winners-toggle" class="w-4 h-4 accent-amber-500" /> Remover ganhadores da lista após o sorteio</label>
-    </div>
-
-    <button id="draw-btn" type="button" class="glow w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-900 font-black text-2xl tracking-wide hover:brightness-110 active:scale-[.98] transition">
-      SORTEAR AGORA!
-    </button>
-    <p class="text-[11px] text-slate-400 text-center">O sorteio usa o gerador aleatório seguro do navegador. Nenhum nome é favorecido.</p>
-  </section>
-
-  <!-- Lateral: como funciona + histórico -->
-  <aside class="md:col-span-2 space-y-5">
-    <section class="card rounded-3xl p-5">
-      <h2 class="font-bold text-lg mb-3">Como funciona</h2>
-      <ol class="space-y-3 text-sm text-slate-200">
-        <li><b class="text-amber-300">1.</b> Cole ou importe a lista de participantes.</li>
-        <li><b class="text-amber-300">2.</b> Escolha quantos nomes serão sorteados.</li>
-        <li><b class="text-amber-300">3.</b> Clique em sortear e acompanhe a roleta.</li>
-        <li><b class="text-amber-300">4.</b> Compartilhe o resultado com um link.</li>
-      </ol>
-    </section>
-
-    <section class="card rounded-3xl p-5">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="font-bold text-lg">📜 Histórico</h2>
-        <div class="flex gap-3 text-xs">
-          <button type="button" onclick="exportHistory()" class="text-amber-300 underline">Exportar</button>
-          <button type="button" onclick="clearHistory()" class="text-red-300 underline">Limpar</button>
-        </div>
-      </div>
-      <div id="history-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm">
-        <p class="text-xs text-slate-400 italic text-center py-2">Nenhum sorteio realizado ainda.</p>
-      </div>
-    </section>
-  </aside>
-
-  <!-- Animação -->
-  <section id="countdown-area" class="hidden card md:col-span-5 rounded-3xl p-10 text-center">
-    <p class="text-slate-300 text-lg mb-2">Sorteando...</p>
-    <div id="timer" class="text-7xl font-black gold-text">3</div>
-    <div id="roulette" class="mt-6 text-3xl md:text-5xl font-extrabold text-slate-100 min-h-[3.5rem]"></div>
-  </section>
-
-  <!-- Resultado -->
-  <section id="result-area" class="hidden card md:col-span-5 rounded-3xl p-6 md:p-10 text-center space-y-6">
-    <p id="result-title" class="text-slate-300 uppercase tracking-widest text-sm"></p>
-    <h2 class="text-3xl font-black">🎉 Resultado do Sorteio 🎉</h2>
-    <div id="winners-list" class="space-y-4 max-w-2xl mx-auto"></div>
-    <div class="flex flex-wrap justify-center gap-3 pt-2">
-      <button onclick="resetDraw()" class="px-6 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold">Novo sorteio</button>
-      <button onclick="drawAgain()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold">Sortear de novo</button>
-      <button onclick="shareResult()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">Compartilhar resultado</button>
-      <button onclick="presentResult()" class="px-6 py-3 rounded-xl bg-amber-500 text-slate-900 hover:bg-amber-400 font-bold">Tela cheia</button>
-    </div>
-    <p id="share-link" class="text-xs text-amber-300 break-all"></p>
-  </section>
-</main>
-
-<footer class="max-w-5xl mx-auto text-center text-xs text-slate-400 mt-8 pb-4">
-  MZN Sorteios — sorteador gratuito. A lista e o histórico ficam salvos só no seu navegador.
-</footer>
-
+<!-- React 18 + htm (sintaxe parecida com JSX, sem etapa de build) -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-let currentWinners = [];
-let drawnHistory = JSON.parse(localStorage.getItem('mzn-drawn') || '[]');
-let fullDrawLogs = JSON.parse(localStorage.getItem('mzn-logs') || '[]');
-
-// ---------- lista ----------
-function parseItems(){
-  const text = $('items-input').value.trim();
-  if(!text) return [];
-  const sep = $('separator').value;
-  const splitter = sep === 'comma' ? ',' : sep === 'semicolon' ? ';' : '\n';
-  return text.split(splitter).map(i => i.trim()).filter(Boolean);
-}
-function setItems(items){
-  const sep = $('separator').value;
-  const joiner = sep === 'comma' ? ', ' : sep === 'semicolon' ? '; ' : '\n';
-  $('items-input').value = items.join(joiner);
-  updateCount(); saveList();
-}
-function updateCount(){
-  const items = parseItems();
-  const unique = new Set(items.map(i => i.toLocaleLowerCase('pt-BR'))).size;
-  $('count-label').textContent = items.length + (items.length === 1 ? ' participante' : ' participantes') +
-    (unique !== items.length ? ' (' + unique + ' sem repetir)' : '');
-}
-function saveList(){
-  localStorage.setItem('mzn-list', $('items-input').value);
-  localStorage.setItem('mzn-title', $('draw-title').value);
-}
-function sortList(){ setItems(parseItems().sort((a,b)=>a.localeCompare(b,'pt-BR'))); }
-function dedupeList(){
-  const seen = new Set(), out = [];
-  for(const i of parseItems()){ const k = i.toLocaleLowerCase('pt-BR'); if(!seen.has(k)){ seen.add(k); out.push(i); } }
-  setItems(out);
-}
-function shuffleList(){ const a = parseItems(); shuffle(a); setItems(a); }
-function clearList(){ if(confirm('Limpar a lista de participantes?')) setItems([]); }
-
-$('items-input').addEventListener('input', () => { updateCount(); saveList(); });
-$('separator').addEventListener('change', updateCount);
-$('draw-title').addEventListener('input', saveList);
-$('file-input').addEventListener('change', e => {
-  const file = e.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => { $('items-input').value = ev.target.result; updateCount(); saveList(); };
-  reader.readAsText(file);
-});
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);
 
 // ---------- aleatoriedade justa ----------
 function randomInt(max){
@@ -200,151 +48,15 @@ function randomInt(max){
   return x % max;
 }
 function shuffle(a){
-  for(let i = a.length - 1; i > 0; i--){
+  const arr = [...a];
+  for(let i = arr.length - 1; i > 0; i--){
     const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  return a;
+  return arr;
 }
-
-// ---------- sorteio ----------
-$('draw-btn').addEventListener('click', startDraw);
-function startDraw(){
-  const items = [...new Set(parseItems())];
-  const count = Math.max(1, parseInt($('draw-count').value) || 1);
-  if(items.length === 0){ alert('Insira pelo menos um nome para sortear.'); return; }
-  let pool = $('no-repeat-toggle').checked ? items.filter(i => !drawnHistory.includes(i)) : items;
-  if(pool.length < count){
-    alert('Não há nomes suficientes disponíveis (' + pool.length + ' disponíveis para sortear ' + count + ').');
-    return;
-  }
-  currentWinners = shuffle([...pool]).slice(0, count);
-  if($('countdown-toggle').checked) runAnimation(items, () => finishDraw());
-  else finishDraw();
-}
-function runAnimation(items, done){
-  $('draw-form').classList.add('hidden');
-  document.querySelector('aside').classList.add('hidden');
-  $('result-area').classList.add('hidden');
-  $('countdown-area').classList.remove('hidden');
-  let t = 3; $('timer').textContent = t;
-  const roulette = setInterval(() => {
-    $('roulette').textContent = items[randomInt(items.length)];
-  }, 90);
-  const timer = setInterval(() => {
-    t--;
-    if(t > 0) $('timer').textContent = t;
-    else {
-      clearInterval(timer); clearInterval(roulette);
-      $('countdown-area').classList.add('hidden');
-      done();
-    }
-  }, 1000);
-}
-function finishDraw(){
-  currentWinners.forEach(w => { if(!drawnHistory.includes(w)) drawnHistory.push(w); });
-  const log = {
-    id: fullDrawLogs.length ? Math.max(...fullDrawLogs.map(l => l.id)) + 1 : 1,
-    title: $('draw-title').value.trim(),
-    winners: [...currentWinners],
-    time: new Date().toLocaleString('pt-BR')
-  };
-  fullDrawLogs.unshift(log);
-  persist(); renderHistory(); showResults(currentWinners, log.title);
-  if($('remove-winners-toggle').checked){
-    setItems(parseItems().filter(i => !currentWinners.includes(i)));
-  }
-  launchConfetti();
-}
-function showResults(winners, title){
-  $('draw-form').classList.add('hidden');
-  document.querySelector('aside').classList.add('hidden');
-  $('countdown-area').classList.add('hidden');
-  $('result-area').classList.remove('hidden');
-  $('result-title').textContent = title || '';
-  $('winners-list').innerHTML = winners.map((w, idx) => `
-    <div class="pop rounded-3xl border-2 border-amber-400/60 bg-[#0b1b30] p-6 shadow-2xl" style="animation-delay:${idx * 0.15}s">
-      ${winners.length > 1 ? `<p class="text-amber-300 font-bold mb-1">${idx + 1}º sorteado</p>` : ''}
-      <div class="text-4xl md:text-6xl font-black gold-text uppercase leading-tight break-words">${escapeHtml(w)}</div>
-    </div>`).join('');
-  $('share-link').textContent = '';
-  window.scrollTo({top:0, behavior:'smooth'});
-}
-function escapeHtml(s){
-  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function resetDraw(){
-  history.replaceState({}, document.title, location.pathname);
-  $('result-area').classList.add('hidden');
-  $('draw-form').classList.remove('hidden');
-  document.querySelector('aside').classList.remove('hidden');
-}
-function drawAgain(){ resetDraw(); startDraw(); }
-function presentResult(){
-  const el = $('result-area');
-  if(el.requestFullscreen) el.requestFullscreen();
-}
-
-// ---------- compartilhar (link com resultado embutido, sem servidor) ----------
-function shareUrl(){
-  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
-    t: $('draw-title').value.trim(), w: currentWinners
-  }))));
-  return location.origin + location.pathname + '?r=' + payload;
-}
-async function shareResult(){
-  const url = shareUrl();
-  const text = 'Resultado do sorteio' + ($('draw-title').value.trim() ? ' "' + $('draw-title').value.trim() + '"' : '') +
-    ': ' + currentWinners.join(', ');
-  if(navigator.share){
-    try { await navigator.share({title:'MZN Sorteios', text, url}); return; } catch(e){ if(e.name === 'AbortError') return; }
-  }
-  try {
-    await navigator.clipboard.writeText(text + '\n' + url);
-    $('share-link').textContent = 'Link copiado: ' + url;
-  } catch(e){
-    $('share-link').innerHTML = 'Link do resultado: <a class="underline" href="' + url + '">' + url + '</a>';
-  }
-}
-
-// ---------- histórico ----------
-function persist(){
-  localStorage.setItem('mzn-drawn', JSON.stringify(drawnHistory));
-  localStorage.setItem('mzn-logs', JSON.stringify(fullDrawLogs));
-}
-function renderHistory(){
-  const box = $('history-list');
-  if(fullDrawLogs.length === 0){
-    box.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-2">Nenhum sorteio realizado ainda.</p>';
-    return;
-  }
-  box.innerHTML = fullDrawLogs.map(log => `
-    <div class="rounded-xl bg-[#0b1b30] border border-[#2b4a73] p-3">
-      <div class="flex justify-between gap-2">
-        <span class="font-bold text-amber-300">#${log.id}</span>
-        <span class="text-[11px] text-slate-400">${escapeHtml(log.time)}</span>
-      </div>
-      ${log.title ? `<div class="text-xs text-slate-300">${escapeHtml(log.title)}</div>` : ''}
-      <div class="font-semibold">${log.winners.map(escapeHtml).join(', ')}</div>
-    </div>`).join('');
-}
-function clearHistory(){
-  if(!confirm('Limpar o histórico e a lista de já sorteados?')) return;
-  drawnHistory = []; fullDrawLogs = []; persist(); renderHistory();
-}
-function exportHistory(){
-  if(fullDrawLogs.length === 0){ alert('Nenhum sorteio no histórico ainda.'); return; }
-  const lines = fullDrawLogs.slice().reverse().map(l =>
-    '#' + l.id + ' | ' + l.time + (l.title ? ' | ' + l.title : '') + ' | ' + l.winners.join(', '));
-  const blob = new Blob(['Histórico de sorteios — MZN Sorteios\n\n' + lines.join('\n')], {type:'text/plain;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'historico-sorteios.txt'; a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-// ---------- confete ----------
 function launchConfetti(){
-  const canvas = $('confetti'), ctx = canvas.getContext('2d');
+  const canvas = document.getElementById('confetti'), ctx = canvas.getContext('2d');
   canvas.width = innerWidth; canvas.height = innerHeight;
   const colors = ['#f2c14e','#d4a574','#4ade80','#60a5fa','#f472b6','#ffffff'];
   const parts = Array.from({length:160}, () => ({
@@ -367,22 +79,284 @@ function launchConfetti(){
   })(start);
 }
 
-// ---------- início ----------
-(function init(){
-  $('items-input').value = localStorage.getItem('mzn-list') || '';
-  $('draw-title').value = localStorage.getItem('mzn-title') || '';
-  updateCount(); renderHistory();
-  const r = new URLSearchParams(location.search).get('r');
-  if(r){
+function App(){
+  const [title, setTitle] = useState(() => localStorage.getItem('mzn-title') || '');
+  const [listText, setListText] = useState(() => localStorage.getItem('mzn-list') || '');
+  const [separator, setSeparator] = useState('newline');
+  const [drawCount, setDrawCount] = useState(1);
+  const [useCountdown, setUseCountdown] = useState(true);
+  const [noRepeat, setNoRepeat] = useState(false);
+  const [removeWinners, setRemoveWinners] = useState(false);
+  const [screen, setScreen] = useState('form'); // form | anim | result
+  const [timer, setTimer] = useState(3);
+  const [roulette, setRoulette] = useState('');
+  const [winners, setWinners] = useState([]);
+  const [shareMsg, setShareMsg] = useState('');
+  const [drawn, setDrawn] = useState(() => JSON.parse(localStorage.getItem('mzn-drawn') || '[]'));
+  const [logs, setLogs] = useState(() => JSON.parse(localStorage.getItem('mzn-logs') || '[]'));
+  const resultRef = useRef(null);
+
+  useEffect(() => { localStorage.setItem('mzn-list', listText); }, [listText]);
+  useEffect(() => { localStorage.setItem('mzn-title', title); }, [title]);
+  useEffect(() => { localStorage.setItem('mzn-drawn', JSON.stringify(drawn)); }, [drawn]);
+  useEffect(() => { localStorage.setItem('mzn-logs', JSON.stringify(logs)); }, [logs]);
+
+  // resultado compartilhado na URL (?r=...)
+  useEffect(() => {
+    const r = new URLSearchParams(location.search).get('r');
+    if(!r) return;
     try {
       const data = JSON.parse(decodeURIComponent(escape(atob(r))));
       if(Array.isArray(data.w) && data.w.length){
-        currentWinners = data.w;
-        showResults(data.w, data.t || '');
+        setWinners(data.w);
+        if(data.t) setTitle(data.t);
+        setScreen('result');
       }
     } catch(e){ /* link inválido: mostra o formulário */ }
+  }, []);
+
+  const splitter = separator === 'comma' ? ',' : separator === 'semicolon' ? ';' : '\n';
+  const joiner = separator === 'comma' ? ', ' : separator === 'semicolon' ? '; ' : '\n';
+  const items = listText.trim() ? listText.split(splitter).map(i => i.trim()).filter(Boolean) : [];
+  const uniqueCount = new Set(items.map(i => i.toLocaleLowerCase('pt-BR'))).size;
+
+  function setItems(arr){ setListText(arr.join(joiner)); }
+  function sortList(){ setItems([...items].sort((a,b) => a.localeCompare(b,'pt-BR'))); }
+  function dedupeList(){
+    const seen = new Set(), out = [];
+    for(const i of items){ const k = i.toLocaleLowerCase('pt-BR'); if(!seen.has(k)){ seen.add(k); out.push(i); } }
+    setItems(out);
   }
-})();
+  function onFile(e){
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => setListText(ev.target.result);
+    reader.readAsText(file);
+  }
+
+  function startDraw(){
+    const unique = [...new Set(items)];
+    const count = Math.max(1, parseInt(drawCount) || 1);
+    if(unique.length === 0){ alert('Insira pelo menos um nome para sortear.'); return; }
+    const pool = noRepeat ? unique.filter(i => !drawn.includes(i)) : unique;
+    if(pool.length < count){
+      alert('Não há nomes suficientes disponíveis (' + pool.length + ' disponíveis para sortear ' + count + ').');
+      return;
+    }
+    const chosen = shuffle(pool).slice(0, count);
+    if(useCountdown){
+      setScreen('anim'); setTimer(3);
+      const rouletteInt = setInterval(() => setRoulette(unique[randomInt(unique.length)]), 90);
+      let t = 3;
+      const timerInt = setInterval(() => {
+        t--;
+        if(t > 0) setTimer(t);
+        else { clearInterval(timerInt); clearInterval(rouletteInt); finishDraw(chosen); }
+      }, 1000);
+    } else {
+      finishDraw(chosen);
+    }
+  }
+
+  function finishDraw(chosen){
+    setWinners(chosen);
+    setDrawn(prev => [...new Set([...prev, ...chosen])]);
+    setLogs(prev => [{
+      id: prev.length ? Math.max(...prev.map(l => l.id)) + 1 : 1,
+      title: title.trim(), winners: chosen, time: new Date().toLocaleString('pt-BR')
+    }, ...prev]);
+    if(removeWinners) setItems(items.filter(i => !chosen.includes(i)));
+    setShareMsg('');
+    setScreen('result');
+    launchConfetti();
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function resetDraw(){
+    history.replaceState({}, document.title, location.pathname);
+    setScreen('form');
+  }
+
+  async function shareResult(){
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify({t: title.trim(), w: winners}))));
+    const url = location.origin + location.pathname + '?r=' + payload;
+    const text = 'Resultado do sorteio' + (title.trim() ? ' "' + title.trim() + '"' : '') + ': ' + winners.join(', ');
+    if(navigator.share){
+      try { await navigator.share({title:'MZN Sorteios', text, url}); return; }
+      catch(e){ if(e.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(text + '\n' + url);
+      setShareMsg('Link copiado: ' + url);
+    } catch(e){ setShareMsg('Link do resultado: ' + url); }
+  }
+
+  function exportHistory(){
+    if(logs.length === 0){ alert('Nenhum sorteio no histórico ainda.'); return; }
+    const lines = [...logs].reverse().map(l =>
+      '#' + l.id + ' | ' + l.time + (l.title ? ' | ' + l.title : '') + ' | ' + l.winners.join(', '));
+    const blob = new Blob(['Histórico de sorteios — MZN Sorteios\n\n' + lines.join('\n')], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'historico-sorteios.txt'; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  function clearHistory(){
+    if(!confirm('Limpar o histórico e a lista de já sorteados?')) return;
+    setDrawn([]); setLogs([]);
+  }
+
+  return html`
+  <div className="container py-4 py-md-5" style=${{maxWidth:'1100px'}}>
+    <header className="text-center mb-4 text-light">
+      <div style=${{fontSize:'3rem'}}>🎉</div>
+      <h1 className="display-5 fw-black fw-bold"><span className="gold-text">MZN SORTEIOS</span></h1>
+      <p className="text-light-emphasis">Sorteador de nomes gratuito, rápido e transparente.</p>
+      <div className="d-flex flex-wrap justify-content-center gap-2 small">
+        <span className="chip rounded-pill px-3 py-1">✅ 100% gratuito</span>
+        <span className="chip rounded-pill px-3 py-1">🎲 Sorteio aleatório justo</span>
+        <span className="chip rounded-pill px-3 py-1">📋 Importa .txt e .csv</span>
+        <span className="chip rounded-pill px-3 py-1">🔗 Compartilha o resultado</span>
+      </div>
+    </header>
+
+    ${screen === 'anim' && html`
+      <section className="card-mzn p-5 text-center">
+        <p className="fs-5 text-light-emphasis mb-2">Sorteando...</p>
+        <div className="display-1 fw-bold gold-text">${timer}</div>
+        <div className="display-6 fw-bold mt-4" style=${{minHeight:'3.5rem'}}>${roulette}</div>
+      </section>`}
+
+    ${screen === 'result' && html`
+      <section ref=${resultRef} className="card-mzn p-4 p-md-5 text-center">
+        ${title.trim() && html`<p className="text-uppercase text-light-emphasis small mb-1" style=${{letterSpacing:'.15em'}}>${title.trim()}</p>`}
+        <h2 className="h2 fw-bold mb-4">🎉 Resultado do Sorteio 🎉</h2>
+        <div className="mx-auto d-grid gap-3" style=${{maxWidth:'640px'}}>
+          ${winners.map((w, idx) => html`
+            <div key=${idx} className="winner-box pop p-4 shadow" style=${{animationDelay:(idx*0.15)+'s'}}>
+              ${winners.length > 1 && html`<p className="text-warning fw-bold mb-1">${idx+1}º sorteado</p>`}
+              <div className="display-5 fw-bold gold-text text-uppercase text-break">${w}</div>
+            </div>`)}
+        </div>
+        <div className="d-flex flex-wrap justify-content-center gap-2 mt-4">
+          <button className="btn btn-secondary btn-lg" onClick=${resetDraw}>Novo sorteio</button>
+          <button className="btn btn-primary btn-lg" onClick=${() => { resetDraw(); setTimeout(startDraw, 50); }}>Sortear de novo</button>
+          <button className="btn btn-success btn-lg" onClick=${shareResult}>Compartilhar resultado</button>
+          <button className="btn btn-warning btn-lg fw-bold" onClick=${() => resultRef.current && resultRef.current.requestFullscreen && resultRef.current.requestFullscreen()}>Tela cheia</button>
+        </div>
+        ${shareMsg && html`<p className="small text-warning text-break mt-3 mb-0">${shareMsg}</p>`}
+      </section>`}
+
+    ${screen === 'form' && html`
+    <div className="row g-4">
+      <div className="col-12 col-lg-7">
+        <section className="card-mzn p-4 p-md-4">
+          <div className="mb-3">
+            <label className="form-label fw-semibold" htmlFor="draw-title">Nome do sorteio / prêmio</label>
+            <input id="draw-title" className="form-control field" placeholder="Ex.: Sorteio Ministério Lar e Família"
+              value=${title} onInput=${e => setTitle(e.target.value)} />
+          </div>
+
+          <div className="mb-3">
+            <div className="d-flex justify-content-between align-items-center">
+              <label className="form-label fw-semibold mb-1" htmlFor="items-input">Lista de participantes</label>
+              <span className="small text-warning fw-semibold">
+                ${items.length} ${items.length === 1 ? 'participante' : 'participantes'}${uniqueCount !== items.length ? ' (' + uniqueCount + ' sem repetir)' : ''}
+              </span>
+            </div>
+            <textarea id="items-input" rows="9" className="form-control field" placeholder="Cole os nomes aqui, um por linha..."
+              value=${listText} onInput=${e => setListText(e.target.value)}></textarea>
+            <div className="d-flex flex-wrap gap-2 mt-2">
+              <button type="button" className="btn btn-sm chip" onClick=${sortList}>Ordenar A–Z</button>
+              <button type="button" className="btn btn-sm chip" onClick=${dedupeList}>Remover repetidos</button>
+              <button type="button" className="btn btn-sm chip" onClick=${() => setItems(shuffle(items))}>Embaralhar lista</button>
+              <button type="button" className="btn btn-sm chip text-danger-emphasis" onClick=${() => confirm('Limpar a lista de participantes?') && setItems([])}>Limpar lista</button>
+            </div>
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label small" htmlFor="file-input">Ou envie um arquivo (.txt ou .csv):</label>
+            <input type="file" id="file-input" accept=".txt,.csv" className="form-control field" onChange=${onFile} />
+          </div>
+
+          <div className="row g-3 mb-3">
+            <div className="col-6">
+              <label className="form-label fw-semibold" htmlFor="draw-count">Quantidade a sortear</label>
+              <input type="number" id="draw-count" min="1" className="form-control field text-center fs-5 fw-bold"
+                value=${drawCount} onInput=${e => setDrawCount(e.target.value)} />
+            </div>
+            <div className="col-6">
+              <label className="form-label fw-semibold" htmlFor="separator">Separador</label>
+              <select id="separator" className="form-select field" value=${separator} onChange=${e => setSeparator(e.target.value)}>
+                <option value="newline">Quebra de linha</option>
+                <option value="comma">Vírgula</option>
+                <option value="semicolon">Ponto e vírgula</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <div className="form-check">
+              <input className="form-check-input" type="checkbox" id="countdown-toggle" checked=${useCountdown} onChange=${e => setUseCountdown(e.target.checked)} />
+              <label className="form-check-label" htmlFor="countdown-toggle">Contagem regressiva e roleta de nomes ⏱️</label>
+            </div>
+            <div className="form-check">
+              <input className="form-check-input" type="checkbox" id="no-repeat-toggle" checked=${noRepeat} onChange=${e => setNoRepeat(e.target.checked)} />
+              <label className="form-check-label" htmlFor="no-repeat-toggle">Não sortear quem já foi sorteado 🚫</label>
+            </div>
+            <div className="form-check">
+              <input className="form-check-input" type="checkbox" id="remove-winners-toggle" checked=${removeWinners} onChange=${e => setRemoveWinners(e.target.checked)} />
+              <label className="form-check-label" htmlFor="remove-winners-toggle">Remover ganhadores da lista após o sorteio</label>
+            </div>
+          </div>
+
+          <button type="button" className="btn btn-warning btn-lg w-100 fw-bold fs-3 glow" onClick=${startDraw}>SORTEAR AGORA!</button>
+          <p className="small text-light-emphasis text-center mt-2 mb-0">O sorteio usa o gerador aleatório seguro do navegador. Nenhum nome é favorecido.</p>
+        </section>
+      </div>
+
+      <div className="col-12 col-lg-5">
+        <section className="card-mzn p-4 mb-4">
+          <h2 className="h5 fw-bold mb-3">Como funciona</h2>
+          <ol className="mb-0 ps-3">
+            <li className="mb-2">Cole ou importe a lista de participantes.</li>
+            <li className="mb-2">Escolha quantos nomes serão sorteados.</li>
+            <li className="mb-2">Clique em sortear e acompanhe a roleta.</li>
+            <li>Compartilhe o resultado com um link.</li>
+          </ol>
+        </section>
+
+        <section className="card-mzn p-4">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <h2 className="h5 fw-bold mb-0">📜 Histórico</h2>
+            <div className="d-flex gap-3 small">
+              <button type="button" className="btn btn-link btn-sm text-warning p-0" onClick=${exportHistory}>Exportar</button>
+              <button type="button" className="btn btn-link btn-sm text-danger p-0" onClick=${clearHistory}>Limpar</button>
+            </div>
+          </div>
+          <div className="d-grid gap-2 overflow-auto pe-1" style=${{maxHeight:'18rem'}}>
+            ${logs.length === 0
+              ? html`<p className="small text-light-emphasis fst-italic text-center py-2 mb-0">Nenhum sorteio realizado ainda.</p>`
+              : logs.map(log => html`
+                <div key=${log.id} className="rounded-3 p-3" style=${{background:'#0b1b30',border:'1px solid #2b4a73'}}>
+                  <div className="d-flex justify-content-between gap-2">
+                    <span className="fw-bold text-warning">#${log.id}</span>
+                    <span className="small text-light-emphasis">${log.time}</span>
+                  </div>
+                  ${log.title && html`<div className="small text-light-emphasis">${log.title}</div>`}
+                  <div className="fw-semibold">${log.winners.join(', ')}</div>
+                </div>`)}
+          </div>
+        </section>
+      </div>
+    </div>`}
+
+    <footer className="text-center small text-light-emphasis mt-4">
+      MZN Sorteios — sorteador gratuito, feito com React e Bootstrap. A lista e o histórico ficam salvos só no seu navegador.
+    </footer>
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
 </script>
 </body>
 </html>
