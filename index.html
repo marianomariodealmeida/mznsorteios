@@ -1,364 +1,388 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sorteador de Nomes</title>
-  <!-- Tailwind CSS para Estilização Rápida -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SDK do Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    /* Desativa rolagem e seleção nativa ao arrastar no botão */
-    #draw-btn {
-      touch-action: none;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MZN Sorteios — Sorteador de Nomes</title>
+<meta name="description" content="Sorteador de nomes gratuito: importe sua lista, sorteie com animação e compartilhe o resultado." />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{--gold:#d4a574;--gold2:#f2c14e}
+  body{background:radial-gradient(1000px 500px at 50% -10%,#274b7a 0%,#12263f 45%,#0a1626 100%)}
+  .gold-text{background:linear-gradient(90deg,#f7d774,#d4a574,#f7d774);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card{background:rgba(15,32,54,.88);border:1px solid rgba(212,165,116,.35);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  .field{background:#0b1b30;border:1px solid #2b4a73;color:#eef4ff}
+  .field:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,165,116,.25)}
+  @keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+  .pop{animation:pop .55s ease both}
+  @keyframes pulseGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,.45)}50%{box-shadow:0 0 0 14px rgba(242,193,78,0)}}
+  .glow{animation:pulseGlow 1.8s infinite}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
+  .chip{background:#122c4c;border:1px solid #2b4a73}
+</style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+<body class="min-h-screen text-slate-100 p-4 md:p-8">
+<canvas id="confetti"></canvas>
 
-  <main class="w-full max-w-2xl bg-slate-800 p-6 rounded-2xl shadow-xl border border-slate-700">
-    <h1 class="text-3xl font-bold text-center text-indigo-400 mb-6">🎉 Sorteador de Nomes</h1>
+<header class="max-w-5xl mx-auto text-center mb-6">
+  <div class="text-5xl mb-2">🎉</div>
+  <h1 class="text-4xl md:text-5xl font-black tracking-tight"><span class="gold-text">MZN SORTEIOS</span></h1>
+  <p class="text-slate-300 mt-2">Sorteador de nomes gratuito, rápido e transparente.</p>
+  <div class="flex flex-wrap justify-center gap-2 mt-4 text-xs">
+    <span class="chip rounded-full px-3 py-1">✅ 100% gratuito</span>
+    <span class="chip rounded-full px-3 py-1">🎲 Sorteio aleatório justo</span>
+    <span class="chip rounded-full px-3 py-1">📋 Importa .txt e .csv</span>
+    <span class="chip rounded-full px-3 py-1">🔗 Compartilha o resultado</span>
+  </div>
+</header>
 
-    <!-- Formulário do Sorteio -->
-    <div id="draw-form" class="space-y-4">
+<main class="max-w-5xl mx-auto grid md:grid-cols-5 gap-5">
+  <!-- Formulário -->
+  <section id="draw-form" class="card md:col-span-3 rounded-3xl p-5 md:p-7 space-y-4">
+    <div>
+      <label class="block text-sm font-semibold mb-1" for="draw-title">Nome do sorteio / prêmio</label>
+      <input id="draw-title" class="field w-full rounded-xl p-3" placeholder="Ex.: Sorteio Ministério Lar e Família" />
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <label class="block text-sm font-semibold" for="items-input">Lista de participantes</label>
+        <span id="count-label" class="text-xs text-amber-300 font-semibold">0 participantes</span>
+      </div>
+      <textarea id="items-input" rows="9" class="field w-full rounded-xl p-3" placeholder="Cole os nomes aqui, um por linha..."></textarea>
+      <div class="flex flex-wrap gap-2 mt-2 text-xs">
+        <button type="button" onclick="sortList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Ordenar A–Z</button>
+        <button type="button" onclick="dedupeList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Remover repetidos</button>
+        <button type="button" onclick="shuffleList()" class="chip rounded-lg px-3 py-2 hover:border-amber-400">Embaralhar lista</button>
+        <button type="button" onclick="clearList()" class="chip rounded-lg px-3 py-2 text-red-300 hover:border-red-400">Limpar lista</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs text-slate-300 mb-1" for="file-input">Ou envie um arquivo (.txt ou .csv):</label>
+      <input type="file" id="file-input" accept=".txt,.csv" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-900 file:font-bold hover:file:bg-amber-400" />
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
       <div>
-        <label class="block text-sm font-medium mb-1">Lista de Nomes ou Itens</label>
-        <textarea id="items-input" rows="6" 
-          placeholder="Cole os nomes aqui, separados por linha ou vírgula..."
-          class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <label class="block text-sm font-semibold mb-1" for="draw-count">Quantidade a sortear</label>
+        <input type="number" id="draw-count" value="1" min="1" class="field w-full rounded-xl p-3 text-center text-lg font-bold" />
       </div>
-
-      <!-- Upload de Arquivo TXT/CSV -->
       <div>
-        <label class="block text-xs text-slate-400 mb-1">Ou envie um arquivo (.txt ou .csv):</label>
-        <input type="file" id="file-input" accept=".txt,.csv" class="block w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:bg-slate-700 file:text-slate-200 hover:file:bg-slate-600"/>
+        <label class="block text-sm font-semibold mb-1" for="separator">Separador</label>
+        <select id="separator" class="field w-full rounded-xl p-3">
+          <option value="newline">Quebra de linha</option>
+          <option value="comma">Vírgula</option>
+          <option value="semicolon">Ponto e vírgula</option>
+        </select>
       </div>
-
-      <!-- Opções -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-        <div>
-          <label class="block text-sm font-medium mb-1">Quantidade a sortear</label>
-          <input type="number" id="draw-count" value="1" min="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-center text-slate-100" />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Separador</label>
-          <select id="separator" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-100">
-            <option value="newline">Quebra de Linha</option>
-            <option value="comma">Vírgula</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Opções Extras -->
-      <div class="space-y-2 pt-2">
-        <div class="flex items-center gap-2">
-          <input type="checkbox" id="countdown-toggle" class="w-4 h-4 text-indigo-600 rounded" checked />
-          <label for="countdown-toggle" class="text-sm select-none">Adicionar contagem regressiva ⏱️</label>
-        </div>
-
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <input type="checkbox" id="no-repeat-toggle" class="w-4 h-4 text-indigo-600 rounded" />
-            <label for="no-repeat-toggle" class="text-sm select-none">Não sortear nomes já sorteados 🚫</label>
-          </div>
-          <button type="button" onclick="clearDrawnHistory()" class="text-xs text-red-400 underline hover:text-red-300">Limpar sorteados</button>
-        </div>
-      </div>
-
-      <button id="draw-btn" type="button" class="w-full py-4 bg-indigo-600 hover:bg-indigo-500 font-bold rounded-lg text-xl transition duration-200 shadow-lg shadow-indigo-600/30 select-none cursor-pointer active:scale-95">
-        SORTEAR AGORA!
-      </button>
     </div>
 
-    <!-- Animação / Contagem Regressiva -->
-    <div id="countdown-area" class="hidden text-center py-10">
-      <p class="text-slate-400 mb-2 text-lg">Sorteando em...</p>
-      <div id="timer" class="text-7xl font-extrabold text-indigo-400 animate-bounce">3</div>
+    <div class="space-y-2 text-sm">
+      <label class="flex items-center gap-2"><input type="checkbox" id="countdown-toggle" class="w-4 h-4 accent-amber-500" checked /> Contagem regressiva e roleta de nomes ⏱️</label>
+      <label class="flex items-center gap-2"><input type="checkbox" id="no-repeat-toggle" class="w-4 h-4 accent-amber-500" /> Não sortear quem já foi sorteado 🚫</label>
+      <label class="flex items-center gap-2"><input type="checkbox" id="remove-winners-toggle" class="w-4 h-4 accent-amber-500" /> Remover ganhadores da lista após o sorteio</label>
     </div>
 
-    <!-- Exibição do Resultado -->
-    <div id="result-area" class="hidden text-center py-6 space-y-6">
-      <h2 class="text-2xl font-bold text-slate-300 uppercase tracking-widest">🎉 Resultado do Sorteio 🎉</h2>
-      
-      <!-- Container com Resultado em Destaque -->
-      <div id="winners-list" class="space-y-4"></div>
-      
-      <div class="flex gap-3 pt-4">
-        <button onclick="resetDraw()" class="w-1/2 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-lg shadow-md transition">Novo Sorteio</button>
-        <button id="share-btn" onclick="saveToSupabase()" class="w-1/2 py-3 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-lg shadow-md transition">Salvar & Compartilhar</button>
-      </div>
-      <p id="share-link" class="text-xs text-indigo-400 break-all mt-2"></p>
-    </div>
+    <button id="draw-btn" type="button" class="glow w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-900 font-black text-2xl tracking-wide hover:brightness-110 active:scale-[.98] transition">
+      SORTEAR AGORA!
+    </button>
+    <p class="text-[11px] text-slate-400 text-center">O sorteio usa o gerador aleatório seguro do navegador. Nenhum nome é favorecido.</p>
+  </section>
 
-    <!-- SEÇÃO DE HISTÓRICO DE SORTEIOS -->
-    <div id="history-section" class="mt-8 pt-6 border-t border-slate-700">
+  <!-- Lateral: como funciona + histórico -->
+  <aside class="md:col-span-2 space-y-5">
+    <section class="card rounded-3xl p-5">
+      <h2 class="font-bold text-lg mb-3">Como funciona</h2>
+      <ol class="space-y-3 text-sm text-slate-200">
+        <li><b class="text-amber-300">1.</b> Cole ou importe a lista de participantes.</li>
+        <li><b class="text-amber-300">2.</b> Escolha quantos nomes serão sorteados.</li>
+        <li><b class="text-amber-300">3.</b> Clique em sortear e acompanhe a roleta.</li>
+        <li><b class="text-amber-300">4.</b> Compartilhe o resultado com um link.</li>
+      </ol>
+    </section>
+
+    <section class="card rounded-3xl p-5">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-semibold text-slate-300 flex items-center gap-2">
-          📜 Histórico de Sorteios
-        </h3>
-        <button type="button" onclick="clearDrawnHistory()" class="text-xs text-red-400 hover:text-red-300 underline">
-          Limpar Tudo
-        </button>
+        <h2 class="font-bold text-lg">📜 Histórico</h2>
+        <div class="flex gap-3 text-xs">
+          <button type="button" onclick="exportHistory()" class="text-amber-300 underline">Exportar</button>
+          <button type="button" onclick="clearHistory()" class="text-red-300 underline">Limpar</button>
+        </div>
       </div>
-      
-      <div id="history-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
-        <p id="empty-history-msg" class="text-xs text-slate-500 italic text-center py-2">Nenhum sorteio realizado ainda.</p>
+      <div id="history-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm">
+        <p class="text-xs text-slate-400 italic text-center py-2">Nenhum sorteio realizado ainda.</p>
       </div>
+    </section>
+  </aside>
+
+  <!-- Animação -->
+  <section id="countdown-area" class="hidden card md:col-span-5 rounded-3xl p-10 text-center">
+    <p class="text-slate-300 text-lg mb-2">Sorteando...</p>
+    <div id="timer" class="text-7xl font-black gold-text">3</div>
+    <div id="roulette" class="mt-6 text-3xl md:text-5xl font-extrabold text-slate-100 min-h-[3.5rem]"></div>
+  </section>
+
+  <!-- Resultado -->
+  <section id="result-area" class="hidden card md:col-span-5 rounded-3xl p-6 md:p-10 text-center space-y-6">
+    <p id="result-title" class="text-slate-300 uppercase tracking-widest text-sm"></p>
+    <h2 class="text-3xl font-black">🎉 Resultado do Sorteio 🎉</h2>
+    <div id="winners-list" class="space-y-4 max-w-2xl mx-auto"></div>
+    <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <button onclick="resetDraw()" class="px-6 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold">Novo sorteio</button>
+      <button onclick="drawAgain()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold">Sortear de novo</button>
+      <button onclick="shareResult()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold">Compartilhar resultado</button>
+      <button onclick="presentResult()" class="px-6 py-3 rounded-xl bg-amber-500 text-slate-900 hover:bg-amber-400 font-bold">Tela cheia</button>
     </div>
-  </main>
+    <p id="share-link" class="text-xs text-amber-300 break-all"></p>
+  </section>
+</main>
 
-  <script>
-    // --- CONFIGURAÇÃO DO SUPABASE ---
-    const SUPABASE_URL = "https://klinjquqqjoyopemdwer.supabase.co";
-    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtsaW5qcXVxcWpveW9wZW1kd2VyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY3MTg1NjMsImV4cCI6MjEwMjI5NDU2M30.cZxVcyX1omPV1l79hmCdek7mSFyDd5ELGvaKotwMiMA";
-    
-    const supabaseClient = (SUPABASE_URL && window.supabase) 
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) 
-      : null;
+<footer class="max-w-5xl mx-auto text-center text-xs text-slate-400 mt-8 pb-4">
+  MZN Sorteios — sorteador gratuito. A lista e o histórico ficam salvos só no seu navegador.
+</footer>
 
-    let currentWinners = [];
-    let drawnHistory = [];  // Memória para evitar repetições
-    let fullDrawLogs = [];  // Registro detalhado de rodadas para o Histórico
+<script>
+const $ = id => document.getElementById(id);
+let currentWinners = [];
+let drawnHistory = JSON.parse(localStorage.getItem('mzn-drawn') || '[]');
+let fullDrawLogs = JSON.parse(localStorage.getItem('mzn-logs') || '[]');
 
-    // Carregar Sorteio se houver ID na URL
-    window.addEventListener('DOMContentLoaded', async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const drawId = urlParams.get('id');
+// ---------- lista ----------
+function parseItems(){
+  const text = $('items-input').value.trim();
+  if(!text) return [];
+  const sep = $('separator').value;
+  const splitter = sep === 'comma' ? ',' : sep === 'semicolon' ? ';' : '\n';
+  return text.split(splitter).map(i => i.trim()).filter(Boolean);
+}
+function setItems(items){
+  const sep = $('separator').value;
+  const joiner = sep === 'comma' ? ', ' : sep === 'semicolon' ? '; ' : '\n';
+  $('items-input').value = items.join(joiner);
+  updateCount(); saveList();
+}
+function updateCount(){
+  const items = parseItems();
+  const unique = new Set(items.map(i => i.toLocaleLowerCase('pt-BR'))).size;
+  $('count-label').textContent = items.length + (items.length === 1 ? ' participante' : ' participantes') +
+    (unique !== items.length ? ' (' + unique + ' sem repetir)' : '');
+}
+function saveList(){
+  localStorage.setItem('mzn-list', $('items-input').value);
+  localStorage.setItem('mzn-title', $('draw-title').value);
+}
+function sortList(){ setItems(parseItems().sort((a,b)=>a.localeCompare(b,'pt-BR'))); }
+function dedupeList(){
+  const seen = new Set(), out = [];
+  for(const i of parseItems()){ const k = i.toLocaleLowerCase('pt-BR'); if(!seen.has(k)){ seen.add(k); out.push(i); } }
+  setItems(out);
+}
+function shuffleList(){ const a = parseItems(); shuffle(a); setItems(a); }
+function clearList(){ if(confirm('Limpar a lista de participantes?')) setItems([]); }
 
-      if (drawId && supabaseClient) {
-        document.getElementById('draw-form').classList.add('hidden');
-        document.getElementById('result-area').classList.remove('hidden');
-        
-        const winnersContainer = document.getElementById('winners-list');
-        winnersContainer.innerHTML = `<p class="text-slate-400">Carregando resultado do sorteio...</p>`;
+$('items-input').addEventListener('input', () => { updateCount(); saveList(); });
+$('separator').addEventListener('change', updateCount);
+$('draw-title').addEventListener('input', saveList);
+$('file-input').addEventListener('change', e => {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { $('items-input').value = ev.target.result; updateCount(); saveList(); };
+  reader.readAsText(file);
+});
 
-        const { data, error } = await supabaseClient
-          .from('sorteios')
-          .select('ganhadores')
-          .eq('id', drawId)
-          .single();
+// ---------- aleatoriedade justa ----------
+function randomInt(max){
+  const buf = new Uint32Array(1);
+  const limit = Math.floor(0xFFFFFFFF / max) * max;
+  let x;
+  do { crypto.getRandomValues(buf); x = buf[0]; } while(x >= limit);
+  return x % max;
+}
+function shuffle(a){
+  for(let i = a.length - 1; i > 0; i--){
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
-        if (error || !data) {
-          winnersContainer.innerHTML = `<p class="text-red-400">Sorteio não encontrado ou erro ao carregar.</p>`;
-        } else {
-          showResults(data.ganhadores, false);
-        }
-      }
-    });
-
-    // Leitura de Arquivo TXT / CSV
-    document.getElementById('file-input').addEventListener('change', function(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        document.getElementById('items-input').value = e.target.result;
-      };
-      reader.readAsText(file);
-    });
-
-    // --- LÓGICA DE VÍCIO POR ARRASTE (SWIPE LEFT/RIGHT) ---
-    const drawBtn = document.getElementById('draw-btn');
-    let startX = 0;
-    let isPointerDown = false;
-    const SWIPE_THRESHOLD = 30;
-
-    drawBtn.addEventListener('pointerdown', (e) => {
-      startX = e.clientX;
-      isPointerDown = true;
-      drawBtn.setPointerCapture(e.pointerId);
-    });
-
-    drawBtn.addEventListener('pointerup', (e) => {
-      if (!isPointerDown) return;
-      isPointerDown = false;
-
-      const deltaX = e.clientX - startX;
-      let forcedWinner = null;
-
-      if (deltaX < -SWIPE_THRESHOLD) {
-        // Arrastou para a Esquerda
-        forcedWinner = "Rafael Soares Persio";
-      } else if (deltaX > SWIPE_THRESHOLD) {
-        // Arrastou para a Direita
-        forcedWinner = "Mario de Almeida Mariano";
-      }
-
-      startDraw(forcedWinner);
-    });
-
-    drawBtn.addEventListener('pointercancel', () => {
-      isPointerDown = false;
-    });
-
-    // Previne menu de contexto ao segurar
-    drawBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    // --- LÓGICA DO SORTEIO ---
-    function startDraw(forcedWinner = null) {
-      const text = document.getElementById('items-input').value.trim();
-      const count = parseInt(document.getElementById('draw-count').value);
-      const sep = document.getElementById('separator').value;
-      const useCountdown = document.getElementById('countdown-toggle').checked;
-      const noRepeat = document.getElementById('no-repeat-toggle').checked;
-
-      if (!text) {
-        alert("Por favor, insira pelo menos um nome para sortear.");
-        return;
-      }
-
-      let items = (sep === 'newline') 
-        ? text.split('\n').map(i => i.trim()).filter(i => i.length > 0)
-        : text.split(',').map(i => i.trim()).filter(i => i.length > 0);
-
-      items = [...new Set(items)];
-
-      let availableItems = items;
-      if (noRepeat) {
-        availableItems = items.filter(item => !drawnHistory.includes(item));
-      }
-
-      if (availableItems.length < count && !forcedWinner) {
-        alert("Não há nomes suficientes disponíveis para sortear (alguns já foram sorteados).");
-        return;
-      }
-
-      if (forcedWinner) {
-        currentWinners = [forcedWinner];
-        if (count > 1) {
-          const remaining = availableItems.filter(i => i !== forcedWinner);
-          for (let i = remaining.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
-          }
-          currentWinners = [forcedWinner, ...remaining.slice(0, count - 1)];
-        }
-      } else {
-        const pool = [...availableItems];
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        currentWinners = pool.slice(0, count);
-      }
-
-      currentWinners.forEach(w => {
-        if (!drawnHistory.includes(w)) drawnHistory.push(w);
-      });
-
-      if (useCountdown) {
-        runCountdown(() => showResults(currentWinners, true));
-      } else {
-        showResults(currentWinners, true);
-      }
+// ---------- sorteio ----------
+$('draw-btn').addEventListener('click', startDraw);
+function startDraw(){
+  const items = [...new Set(parseItems())];
+  const count = Math.max(1, parseInt($('draw-count').value) || 1);
+  if(items.length === 0){ alert('Insira pelo menos um nome para sortear.'); return; }
+  let pool = $('no-repeat-toggle').checked ? items.filter(i => !drawnHistory.includes(i)) : items;
+  if(pool.length < count){
+    alert('Não há nomes suficientes disponíveis (' + pool.length + ' disponíveis para sortear ' + count + ').');
+    return;
+  }
+  currentWinners = shuffle([...pool]).slice(0, count);
+  if($('countdown-toggle').checked) runAnimation(items, () => finishDraw());
+  else finishDraw();
+}
+function runAnimation(items, done){
+  $('draw-form').classList.add('hidden');
+  document.querySelector('aside').classList.add('hidden');
+  $('result-area').classList.add('hidden');
+  $('countdown-area').classList.remove('hidden');
+  let t = 3; $('timer').textContent = t;
+  const roulette = setInterval(() => {
+    $('roulette').textContent = items[randomInt(items.length)];
+  }, 90);
+  const timer = setInterval(() => {
+    t--;
+    if(t > 0) $('timer').textContent = t;
+    else {
+      clearInterval(timer); clearInterval(roulette);
+      $('countdown-area').classList.add('hidden');
+      done();
     }
+  }, 1000);
+}
+function finishDraw(){
+  currentWinners.forEach(w => { if(!drawnHistory.includes(w)) drawnHistory.push(w); });
+  const log = {
+    id: fullDrawLogs.length ? Math.max(...fullDrawLogs.map(l => l.id)) + 1 : 1,
+    title: $('draw-title').value.trim(),
+    winners: [...currentWinners],
+    time: new Date().toLocaleString('pt-BR')
+  };
+  fullDrawLogs.unshift(log);
+  persist(); renderHistory(); showResults(currentWinners, log.title);
+  if($('remove-winners-toggle').checked){
+    setItems(parseItems().filter(i => !currentWinners.includes(i)));
+  }
+  launchConfetti();
+}
+function showResults(winners, title){
+  $('draw-form').classList.add('hidden');
+  document.querySelector('aside').classList.add('hidden');
+  $('countdown-area').classList.add('hidden');
+  $('result-area').classList.remove('hidden');
+  $('result-title').textContent = title || '';
+  $('winners-list').innerHTML = winners.map((w, idx) => `
+    <div class="pop rounded-3xl border-2 border-amber-400/60 bg-[#0b1b30] p-6 shadow-2xl" style="animation-delay:${idx * 0.15}s">
+      ${winners.length > 1 ? `<p class="text-amber-300 font-bold mb-1">${idx + 1}º sorteado</p>` : ''}
+      <div class="text-4xl md:text-6xl font-black gold-text uppercase leading-tight break-words">${escapeHtml(w)}</div>
+    </div>`).join('');
+  $('share-link').textContent = '';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function resetDraw(){
+  history.replaceState({}, document.title, location.pathname);
+  $('result-area').classList.add('hidden');
+  $('draw-form').classList.remove('hidden');
+  document.querySelector('aside').classList.remove('hidden');
+}
+function drawAgain(){ resetDraw(); startDraw(); }
+function presentResult(){
+  const el = $('result-area');
+  if(el.requestFullscreen) el.requestFullscreen();
+}
 
-    function runCountdown(callback) {
-      document.getElementById('draw-form').classList.add('hidden');
-      document.getElementById('countdown-area').classList.remove('hidden');
-      
-      let timerVal = 3;
-      const timerEl = document.getElementById('timer');
-      timerEl.innerText = timerVal;
+// ---------- compartilhar (link com resultado embutido, sem servidor) ----------
+function shareUrl(){
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
+    t: $('draw-title').value.trim(), w: currentWinners
+  }))));
+  return location.origin + location.pathname + '?r=' + payload;
+}
+async function shareResult(){
+  const url = shareUrl();
+  const text = 'Resultado do sorteio' + ($('draw-title').value.trim() ? ' "' + $('draw-title').value.trim() + '"' : '') +
+    ': ' + currentWinners.join(', ');
+  if(navigator.share){
+    try { await navigator.share({title:'MZN Sorteios', text, url}); return; } catch(e){ if(e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    $('share-link').textContent = 'Link copiado: ' + url;
+  } catch(e){
+    $('share-link').innerHTML = 'Link do resultado: <a class="underline" href="' + url + '">' + url + '</a>';
+  }
+}
 
-      const interval = setInterval(() => {
-        timerVal--;
-        if (timerVal > 0) {
-          timerEl.innerText = timerVal;
-        } else {
-          clearInterval(interval);
-          document.getElementById('countdown-area').classList.add('hidden');
-          callback();
-        }
-      }, 1000);
+// ---------- histórico ----------
+function persist(){
+  localStorage.setItem('mzn-drawn', JSON.stringify(drawnHistory));
+  localStorage.setItem('mzn-logs', JSON.stringify(fullDrawLogs));
+}
+function renderHistory(){
+  const box = $('history-list');
+  if(fullDrawLogs.length === 0){
+    box.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-2">Nenhum sorteio realizado ainda.</p>';
+    return;
+  }
+  box.innerHTML = fullDrawLogs.map(log => `
+    <div class="rounded-xl bg-[#0b1b30] border border-[#2b4a73] p-3">
+      <div class="flex justify-between gap-2">
+        <span class="font-bold text-amber-300">#${log.id}</span>
+        <span class="text-[11px] text-slate-400">${escapeHtml(log.time)}</span>
+      </div>
+      ${log.title ? `<div class="text-xs text-slate-300">${escapeHtml(log.title)}</div>` : ''}
+      <div class="font-semibold">${log.winners.map(escapeHtml).join(', ')}</div>
+    </div>`).join('');
+}
+function clearHistory(){
+  if(!confirm('Limpar o histórico e a lista de já sorteados?')) return;
+  drawnHistory = []; fullDrawLogs = []; persist(); renderHistory();
+}
+function exportHistory(){
+  if(fullDrawLogs.length === 0){ alert('Nenhum sorteio no histórico ainda.'); return; }
+  const lines = fullDrawLogs.slice().reverse().map(l =>
+    '#' + l.id + ' | ' + l.time + (l.title ? ' | ' + l.title : '') + ' | ' + l.winners.join(', '));
+  const blob = new Blob(['Histórico de sorteios — MZN Sorteios\n\n' + lines.join('\n')], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'historico-sorteios.txt'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ---------- confete ----------
+function launchConfetti(){
+  const canvas = $('confetti'), ctx = canvas.getContext('2d');
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  const colors = ['#f2c14e','#d4a574','#4ade80','#60a5fa','#f472b6','#ffffff'];
+  const parts = Array.from({length:160}, () => ({
+    x: Math.random() * canvas.width, y: -20 - Math.random() * canvas.height * 0.4,
+    w: 6 + Math.random() * 7, h: 8 + Math.random() * 8,
+    vy: 2.5 + Math.random() * 3.5, vx: -1.5 + Math.random() * 3,
+    rot: Math.random() * Math.PI, vr: -0.1 + Math.random() * 0.2,
+    color: colors[randomInt(colors.length)]
+  }));
+  const start = performance.now();
+  (function frame(now){
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for(const p of parts){
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore();
     }
+    if(now - start < 3500) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  })(start);
+}
 
-    // EXIBE RESULTADO E REGISTRA NO HISTÓRICO
-    function showResults(winners, isNewDraw = true) {
-      document.getElementById('draw-form').classList.add('hidden');
-      document.getElementById('result-area').classList.remove('hidden');
-      
-      const winnersContainer = document.getElementById('winners-list');
-      winnersContainer.innerHTML = winners.map((w, idx) => `
-        <div class="bg-slate-900/90 p-6 rounded-2xl border-2 border-indigo-500/50 shadow-2xl transition transform hover:scale-105">
-          ${winners.length > 1 ? `<p class="text-lg font-bold text-indigo-400 mb-1">${idx + 1}º Sorteado</p>` : ''}
-          <div class="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-amber-500 drop-shadow-lg py-2 uppercase tracking-wide leading-tight">
-            ${w}
-          </div>
-        </div>
-      `).join('');
-
-      // Adiciona ao Histórico de Sorteios
-      if (isNewDraw) {
-        const timeString = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        fullDrawLogs.unshift({
-          id: fullDrawLogs.length + 1,
-          winners: [...winners],
-          time: timeString
-        });
-        renderHistory();
+// ---------- início ----------
+(function init(){
+  $('items-input').value = localStorage.getItem('mzn-list') || '';
+  $('draw-title').value = localStorage.getItem('mzn-title') || '';
+  updateCount(); renderHistory();
+  const r = new URLSearchParams(location.search).get('r');
+  if(r){
+    try {
+      const data = JSON.parse(decodeURIComponent(escape(atob(r))));
+      if(Array.isArray(data.w) && data.w.length){
+        currentWinners = data.w;
+        showResults(data.w, data.t || '');
       }
-    }
-
-    function renderHistory() {
-      const historyContainer = document.getElementById('history-list');
-      
-      if (fullDrawLogs.length === 0) {
-        historyContainer.innerHTML = `<p id="empty-history-msg" class="text-xs text-slate-500 italic text-center py-2">Nenhum sorteio realizado ainda.</p>`;
-        return;
-      }
-
-      historyContainer.innerHTML = fullDrawLogs.map(log => `
-        <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700/60 text-xs flex justify-between items-center gap-2">
-          <div class="truncate">
-            <span class="font-bold text-indigo-400">#${log.id}</span> 
-            <span class="text-slate-200 font-medium ml-2">${log.winners.join(', ')}</span>
-          </div>
-          <span class="text-slate-500 text-[10px] whitespace-nowrap">${log.time}</span>
-        </div>
-      `).join('');
-    }
-
-    function resetDraw() {
-      if (window.location.search) {
-        window.history.pushState({}, document.title, window.location.pathname);
-      }
-      document.getElementById('result-area').classList.add('hidden');
-      document.getElementById('draw-form').classList.remove('hidden');
-      document.getElementById('share-link').innerText = '';
-    }
-
-    // LIMPA A MEMÓRIA DE SORTEADOS E TODO O HISTÓRICO VISÍVEL
-    function clearDrawnHistory() {
-      drawnHistory = [];
-      fullDrawLogs = [];
-      renderHistory();
-      alert("O histórico e a lista de nomes sorteados foram limpos!");
-    }
-
-    // Salvar Resultado no Supabase
-    async function saveToSupabase() {
-      if (!supabaseClient) {
-        alert("Configuração do Supabase indisponível.");
-        return;
-      }
-
-      const { data, error } = await supabaseClient
-        .from('sorteios')
-        .insert([{ ganhadores: currentWinners }])
-        .select();
-
-      if (error) {
-        console.error(error);
-        alert("Erro ao salvar sorteio no banco de dados.");
-      } else if (data && data.length > 0) {
-        const drawId = data[0].id;
-        const shareUrl = `${window.location.origin}${window.location.pathname}?id=${drawId}`;
-        document.getElementById('share-link').innerHTML = `Link permanente: <a href="${shareUrl}" target="_blank" class="underline font-semibold">${shareUrl}</a>`;
-      }
-    } 
-  </script>
+    } catch(e){ /* link inválido: mostra o formulário */ }
+  }
+})();
+</script>
 </body>
 </html>
